@@ -1,0 +1,156 @@
+/dts-v1/;
+#include <nordic/nrf52840_qiaa.dtsi>
+#include "dsb_nrf52840-pinctrl.dtsi"
+
+/ {
+	model = "DSB";
+	compatible = "custom,dsb";
+
+	chosen {
+		zephyr,sram      = &sram0;
+		zephyr,flash     = &flash0;
+		zephyr,code-partition = &code_partition;
+		zephyr,console   = &cdc_acm_uart0;
+		zephyr,shell-uart = &cdc_acm_uart0;
+	};
+
+	aliases {
+		eink       = &eink_display;
+		temp-sensor = &sht3x;
+		nfc-module = &pn532;
+		ext-flash  = &w25q_flash;
+	};
+
+	/* D-Pad navigation buttons -- pin assignments are placeholders */
+	gpio_keys {
+		compatible = "gpio-keys";
+
+		dpad_up: dpad_up {
+			gpios = <&gpio0 2 (GPIO_PULL_UP | GPIO_ACTIVE_LOW)>;
+			label = "D-Pad Up";
+			zephyr,code = <103>; /* KEY_UP */
+		};
+		dpad_down: dpad_down {
+			gpios = <&gpio0 3 (GPIO_PULL_UP | GPIO_ACTIVE_LOW)>;
+			label = "D-Pad Down";
+			zephyr,code = <108>; /* KEY_DOWN */
+		};
+		dpad_left: dpad_left {
+			gpios = <&gpio0 4 (GPIO_PULL_UP | GPIO_ACTIVE_LOW)>;
+			label = "D-Pad Left";
+			zephyr,code = <105>; /* KEY_LEFT */
+		};
+		dpad_right: dpad_right {
+			gpios = <&gpio0 5 (GPIO_PULL_UP | GPIO_ACTIVE_LOW)>;
+			label = "D-Pad Right";
+			zephyr,code = <106>; /* KEY_RIGHT */
+		};
+		dpad_center: dpad_center {
+			gpios = <&gpio0 6 (GPIO_PULL_UP | GPIO_ACTIVE_LOW)>;
+			label = "D-Pad Center";
+			zephyr,code = <28>; /* KEY_ENTER */
+		};
+	};
+};
+
+/* ── I2C bus: SHT3x, PN532, fuel gauge ──────────────────────────────── */
+
+&i2c0 {
+	status = "okay";
+	pinctrl-0 = <&i2c0_default>;
+	pinctrl-1 = <&i2c0_sleep>;
+	pinctrl-names = "default", "sleep";
+
+	sht3x: sht3xd@44 {
+		compatible = "sensirion,sht3xd";
+		reg = <0x44>;
+		status = "okay";
+	};
+
+	pn532: pn532@24 {
+		compatible = "nxp,pn532-i2c";
+		reg = <0x24>;
+		status = "okay";
+	};
+
+	fuel_gauge: fuel_gauge@36 {
+		compatible = "maxim,max17048";
+		reg = <0x36>;
+		status = "okay";
+	};
+};
+
+/* ── SPI bus: Waveshare E-Ink display ────────────────────────────────── */
+
+&spi2 {
+	compatible = "nordic,nrf-spim";
+	status = "okay";
+	pinctrl-0 = <&spi2_default>;
+	pinctrl-1 = <&spi2_sleep>;
+	pinctrl-names = "default", "sleep";
+	cs-gpios = <&gpio0 31 GPIO_ACTIVE_LOW>;
+
+	eink_display: eink@0 {
+		compatible = "gooddisplay,gdew0154m09";
+		reg = <0>;
+		spi-max-frequency = <4000000>;
+		dc-gpios   = <&gpio0 30 GPIO_ACTIVE_LOW>;
+		reset-gpios = <&gpio0 29 GPIO_ACTIVE_LOW>;
+		busy-gpios = <&gpio0 28 GPIO_ACTIVE_HIGH>;
+	};
+};
+
+/* ── QSPI: W25Q external NOR flash ──────────────────────────────────── */
+
+&qspi {
+	status = "okay";
+	pinctrl-0 = <&qspi_default>;
+	pinctrl-1 = <&qspi_sleep>;
+	pinctrl-names = "default", "sleep";
+
+	w25q_flash: w25q128jv@0 {
+		compatible = "nordic,qspi-nor";
+		reg = <0>;
+		sck-frequency = <16000000>;
+		jedec-id = [ef 40 18]; /* W25Q128JV */
+		sfdp-bfp = [
+			e5 20 f1 ff ff ff ff 03
+			44 eb 08 6b 08 3b 04 bb
+			ee ff ff ff ff ff 00 ff
+			ff ff 00 ff 0c 20 0f 52
+			10 d8 00 ff 23 72 f5 00
+			82 ed 04 b7 44 83 38 44
+			30 b0 30 b0 f7 c4 d5 5c
+			00 be 29 ff f0 d0 ff ff
+		];
+		size = <134217728>; /* 128 Mbit = 16 MB */
+		has-dpd;
+		t-enter-dpd = <3000>;
+		t-exit-dpd = <30000>;
+	};
+};
+
+/* ── USB: CDC ACM console ────────────────────────────────────────────── */
+
+&usbd {
+	status = "okay";
+
+	cdc_acm_uart0: cdc_acm_uart0 {
+		compatible = "zephyr,cdc-acm-uart";
+	};
+};
+
+/* ── Flash partitions ────────────────────────────────────────────────── */
+
+&flash0 {
+	partitions {
+		compatible = "fixed-partitions";
+		#address-cells = <1>;
+		#size-cells = <1>;
+
+		code_partition: partition@26000 {
+			label = "Application";
+			reg = <0x00026000 0x000C6000>;
+		};
+	};
+};

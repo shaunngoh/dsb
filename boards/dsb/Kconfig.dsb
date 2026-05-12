@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: Apache-2.0
+
+config BOARD_DSB
+	bool "DSB custom nRF52840 e-ink dashboard"
+	depends on SOC_NRF52840
+	select BOARD_HAS_NRF5_BOOTLOADER if !MCUBOOT
